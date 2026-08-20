@@ -51,6 +51,24 @@ results/<experiment>/*.json
 | `statistics_cli.py` | statistical comparison command |
 | `explain.py` | Phase 22 per-prediction rule evidence |
 | `api.py` | Phase 27 HTTP API + Phase 28 dashboard |
+| `tfidf_weights.py` | Abstract alignment: TF-IDF token importance (train-only fit) |
+| `weighted_lcs.py` | Abstract alignment: normalized TF-IDF Weighted LCS scorer |
+| `decision_set.py` | Abstract alignment: interpretable rule-only decision-set classifier |
+| `weighted_fitness.py` | Abstract alignment: SBPSO fitness using the same matcher |
+
+## Weighted-LCS pipeline (abstract alignment)
+
+```
+dataset
+  → train/val/test split (test untouched)
+  → TfidfWeights.fit(train)          → token → weight map (train only)
+  → DPMinier mines per-class rules (train only)
+  → WeightedLCS(token_weights)       → weighted DP scorer
+  → DecisionSet(rules, matcher)      → class-wise best weighted rule score → prediction
+        (pure interpretable decision set)
+  → hybrid: rule_activation_features(..., matcher) + token features → RandomForest
+  → explain: matched tokens + TF-IDF weights + weighted score + winning class
+```
 
 ## Candidate-package additions (ISDS_X/ISDS)
 

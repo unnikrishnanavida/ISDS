@@ -26,6 +26,7 @@ model:
   name: "random_forest"
   vectorizer: "binary"
   selector_k: 800
+  use_weighted_lcs: true
 
 threshold_tune:
   values: [0.40, 0.45, 0.50, 0.55, 0.60]

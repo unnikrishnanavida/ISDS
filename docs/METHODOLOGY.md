@@ -57,3 +57,64 @@ with defaults collapsing to the original objective. Optional, off by default.
   durability (Phase 15), scalability (Phase 18), and statistical paired tests
   (Phase 30) as documented in `RESULTS.md`.
 - No test-set manipulation; no accuracy chasing.
+
+---
+
+## 5. TF-IDF Weighted LCS (abstract alignment)
+
+### What TF-IDF is
+TF-IDF (term frequency–inverse document frequency) measures how distinctive a
+token is across a corpus. A token that appears in many sequences (e.g. a common
+stop-like symbol) has **low** weight; a token confined to few sequences of one
+class is **discriminative** and gets a **high** weight.
+
+### Why it is needed
+ISDS-X's rules are sequences of tokens. Ordinary LCS counts every matching
+token equally, so a rule matching one highly-informative token and a rule
+matching several generic tokens score alike. Weighting tokens by importance lets
+the matcher "listen" to the discriminative tokens.
+
+### What ordinary LCS is
+Longest Common Subsequence — the length of the longest subsequence common to two
+sequences, preserving order. It underpins ``predict_seq`` rule scoring.
+
+### Problem with ordinary LCS
+All tokens contribute ``+1`` regardless of discriminative value, so common
+tokens can dominate a match even when the informative structure is absent.
+
+### What Weighted LCS changes
+``WeightedLCS`` sums each matched token's **TF-IDF weight** inside the DP:
+```
+dp[i][j] = dp[i-1][j-1] + w(seq[i])   when seq[i]==pattern[j]
+         = max(dp[i-1][j], dp[i][j-1]) otherwise
+```
+A matched high-IDF token contributes much more than a common token.
+
+### Normalization
+`normalized = matched_weight / sum(pattern token weights)`
+- identical/perfect subsequence → 1.0
+- no overlap → 0.0
+- bounded to [0,1]; no NaN.
+
+### How weights are calculated
+`isdsx/tfidf_weights.py` fits `TfidfVectorizer` on **training only**, normalises
+IDF by the max IDF, and exposes a token→weight map.
+
+### How rules use the score
+`rule_activation_features(..., matcher=WeightedLCS)` in `isdsx/showcase.py` and
+`DecisionSet(matcher)` in `isdsx/decision_set.py` route rule scoring through
+Weighted LCS — each rule's activated tokens are matched with their weights.
+
+### How SBPSO optimizes the rules
+`isdsx/weighted_fitness.py` builds the SBPSO fitness on the same matcher, so the
+optimiser optimizes the **same scoring** as prediction (no train/inference gap).
+
+### How the final prediction is made
+For the pure decision set, the winning class is the label whose rules reach the
+highest best weighted score. In the hybrid, weighted rule-activation features
+are concatenated to token features and classified by RandomForest.
+
+### How it is explained
+`DecisionSet.explain()` returns, per rule, the matched tokens, their TF-IDF
+weights, the raw matched weight, and the normalized weighted-LCS score, plus the
+winning class — e.g. `results/final/explain_example.json`.

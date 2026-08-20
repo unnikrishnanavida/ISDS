@@ -122,6 +122,36 @@ Full record: `results/showcase/multiseed_hybrid.json`
 - Full rule set: `results/final/rule_statistics.json`, top features:
   `results/final/feature_importance.json`.
 
+---
+
+## ☑ Abstract alignment — TF-IDF Weighted LCS (branch feature/weighted-lcs-abstract-alignment)
+
+The submitted abstract describes **TF-IDF → importance weights → Weighted LCS →
+decision set → explainable AI**. This was implemented in:
+`isdsx/tfidf_weights.py`, `isdsx/weighted_lcs.py`, `isdsx/decision_set.py`,
+`isdsx/weighted_fitness.py`.
+
+**Measured contribution** (5-fold CV over the full dataset, TF-IDF fit on train
+folds only; then 5-seed nested holdout):
+
+| Variant | CV acc | CV F1 | CV MCC | Holdout acc (5 seeds) |
+|---|---|---|---|---|
+| A_plain_ds (ordinary LCS decision set) | 0.879 | 0.876 | 0.770 | 0.874 |
+| **B_weighted_ds (TF-IDF weighted decision set)** | **0.909** | **0.909** | **0.821** | **0.920** |
+| C_plain_hybrid (RF + ordinary rule features) | 0.957 | 0.957 | 0.916 | 0.960 |
+| **D_weighted_hybrid (RF + weighted rule features)** | **0.964** | **0.964** | **0.929** | **0.961** |
+
+**Scientific verdict**: Weighted LCS **genuinely helps** — it lifts the pure
+interpretable decision set across the 90% boundary (+3.1 pts CV, +4.6 pts
+holdout vs ordinary LCS) and keeps the hybrid ≥ 96%. The weighted hybrid final
+holdout (with `use_weighted_lcs: true`) is **96.15%** — consistent with the
+frozen 96.54% reference. Records:
+`results/weighted_lcs/weighted_lcs_results.json`,
+`results/final/tfidf_weights.json`, `results/final/explain_example.json`.
+
+Explainability now shows the exact evidence chain per prediction: matched
+tokens → TF-IDF weights → weighted score → winning class.
+
 ## Limitations
 
 - The interpretable rule engine alone does not reach 90%; the boosted accuracy

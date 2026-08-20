@@ -25,13 +25,14 @@ from isdsx.showcase import (MODEL_REGISTRY, rule_activation_features,
 from isdsx.metrics import binary_classification_metrics, rule_statistics
 
 
-def _build(tr_docs, tr_lab, te_docs, label_set, k=500, selector_k=800):
+def _build(tr_docs, tr_lab, te_docs, label_set, k=500, selector_k=800,
+           matcher=None):
     Xt, Xe = transform_token_features(tr_docs, tr_lab, te_docs,
                                       vectorizer="binary", selector_k=selector_k)
     rules = mine_label_rules(tr_docs, tr_lab, label_set, k=k, max_rule=20,
                              candidate=True)
-    rt = rule_activation_features(tr_docs, rules, label_set)
-    re_ = rule_activation_features(te_docs, rules, label_set)
+    rt = rule_activation_features(tr_docs, rules, label_set, matcher=matcher)
+    re_ = rule_activation_features(te_docs, rules, label_set, matcher=matcher)
     return np.hstack([Xt, rt]), np.hstack([Xe, re_]), rules
 
 
@@ -67,14 +68,26 @@ def run_experiment(config_path):
         if (m["f1_macro"] or 0.0) > best_f1:
             best_t, best_f1 = t, m["f1_macro"]
 
-    # Final untouched test.
+    # Final untouched test with Weighted-LCS matcher (abstract alignment):
+    # TF-IDF weights fit on DEV (train+val) only, never on the test set.
+    use_weighted = bool(config.get("model", {}).get("use_weighted_lcs", False))
+    matcher = None
+    from isdsx.tfidf_weights import TfidfWeights
+    from isdsx.weighted_lcs import make_weighted_lcs
+    if use_weighted:
+        tw = TfidfWeights()
+        tw.fit(list(X_train) + list(X_val))
+        matcher = make_weighted_lcs(tw.token_weights(),
+                                    default_weight=tw.default_weight)
+
     X_dev, X_fin, rules_fin = _build(X_train + X_val, y_train + y_val,
-                                     X_test, label_set)
+                                     X_test, label_set, matcher=matcher)
     clf_final = MODEL_REGISTRY["random_forest"]()
     clf_final.fit(X_dev, y_train + y_val)
     fin_pred = clf_final.predict(X_fin)
     final_metrics = binary_classification_metrics(y_test, fin_pred)
     final_metrics["threshold"] = best_t
+    final_metrics["weighted_lcs"] = bool(use_weighted)
 
     out_dir = ROOT / "results" / "final"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -131,6 +144,29 @@ def run_experiment(config_path):
     (out_dir / "rule_statistics.json").write_text(
         json.dumps(rule_statistics(rules_fin), indent=2, default=str),
         encoding="utf-8")
+
+    # TF-IDF weights (only when the weighted path is on).
+    if use_weighted and matcher is not None:
+        (out_dir / "tfidf_weights.json").write_text(
+            json.dumps({"token_weights": tw.token_weights(),
+                        "default_weight": tw.default_weight,
+                        "top_tokens": tw.top_tokens(15)},
+                       indent=2, default=str), encoding="utf-8")
+
+        # Explain one prediction with weighted evidence (Phase 17).
+        from isdsx.decision_set import DecisionSet
+        ds = DecisionSet(rules_fin, label_set, matcher=matcher)
+        first = X_test[0]
+        expl = ds.explain(first, top_n=4)
+        expl["input_tokens"] = list(first)
+        (out_dir / "explain_example.json").write_text(
+            json.dumps(expl, indent=2, default=str), encoding="utf-8")
+
+    # Ablation summary (Phase 13): point to the weighted-LCS comparison record.
+    wlcs_record = ROOT / "results" / "weighted_lcs" / "weighted_lcs_results.json"
+    if wlcs_record.exists():
+        import shutil
+        shutil.copy2(wlcs_record, out_dir / "ablation_compare.json")
 
     # Experiment metadata.
     import hashlib

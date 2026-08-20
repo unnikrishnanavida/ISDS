@@ -95,11 +95,13 @@ def mine_label_rules(seqs, labels, label_set, k=700, max_rule=20,
     return all_rules
 
 
-def rule_activation_features(docs, rules, label_set) -> np.ndarray:
-    """Per-row rule-activation features: best LCS score and fire count per label.
+def rule_activation_features(docs, rules, label_set, matcher=None) -> np.ndarray:
+    """Per-row rule-activation features: best score and fire count per label.
 
-    Returns (n, 2*n_classes) float32 array appended to token features. Uses the
-    original-style LCS scorer, shared library path, no per-sample labels needed.
+    Returns (n, 2*n_classes) float32 array appended to token features.
+    ``matcher``: optional callable score(seq, pattern, precision, max_score);
+    if None, uses the ordinary ISDS LCS scorer. Passing a WeightedLCS instance
+    routes the rule matching through the weighted scorer (abstract alignment).
     """
     from ISDS import utils
     label_set = list(label_set)
@@ -109,13 +111,19 @@ def rule_activation_features(docs, rules, label_set) -> np.ndarray:
     for r in rules:
         label_rules.setdefault(str(r.label), []).append(r)
 
+    if matcher is None:
+        def _score(seq, pat, prec, mx):
+            return utils.LCS(seq, pat, prec, mx)
+    else:
+        _score = matcher.score
+
     for i, doc in enumerate(docs):
         for ci, lab in enumerate(label_set):
             lab_rules = label_rules.get(lab, [])
             best = 0.0
             fire = 0
             for r in lab_rules:
-                score = utils.LCS(doc, r.pattern, getattr(r, "precision", 0.0), best)
+                score = _score(doc, r.pattern, getattr(r, "precision", 0.0), best)
                 if score > best:
                     best = score
                 if score > 0:
