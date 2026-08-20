@@ -11,3 +11,6 @@ PyYAML==6.0.3
 
 # Development / testing
 pytest==9.1.1
+
+# Showcase visualization
+matplotlib==3.11.1

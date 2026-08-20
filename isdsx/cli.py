@@ -333,6 +333,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(pst, add_config=False)
     pst.add_argument("--metric", default="accuracy")
 
+    pex = sub.add_parser("experiment")
+    pex.add_argument("--config", default=str(DEFAULT_CONFIG))
+    paudit = sub.add_parser("audit")
+    paudit.add_argument("--config", default=str(DEFAULT_CONFIG))
+
     return parser
 
 
@@ -374,6 +379,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     elif args.command == "stats":
         from isdsx.statistics_cli import run_stats_cli
         run_stats_cli(args)
+    elif args.command == "experiment":
+        from isdsx.experiment import run_final_cli
+        raise SystemExit(run_final_cli(args))
+    elif args.command == "audit":
+        from isdsx.audit import run_audit_cli
+        run_audit_cli(args)
 
 
 if __name__ == "__main__":
