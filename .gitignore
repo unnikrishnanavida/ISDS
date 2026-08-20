@@ -5,3 +5,6 @@ __pycache__/
 .vscode/
 .env
 *.log
+results/
+logs/
+_ISDS_X_TEMP/

@@ -1,0 +1,26 @@
+experiment:
+  name: "baseline"
+  description: "Original ISDS baseline reproduction"
+  seed: 42
+
+data:
+  filepath: "dataset/question.txt"
+  test_size: 0.2
+
+mining:
+  k: 700
+  max_rule: 20
+
+optimization:
+  particles: 20
+  max_iter: 100
+  c1: 1
+  c2: 1
+  c3: 1
+  c4: 1
+
+objective_function:
+  lambda: 0.33
+
+output:
+  results_dir: "results/baseline"

@@ -1,3 +1,9 @@
+"""Legacy entry point for the original ISDS baseline.
+
+Use the reproducible Tier 1 runner instead:
+    python experiments/run_baseline.py --config configs/baseline.yaml
+"""
+
 import numpy as np
 from sklearn.metrics import accuracy_score
 
