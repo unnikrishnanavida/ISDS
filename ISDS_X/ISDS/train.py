@@ -58,6 +58,48 @@ def fit(seqs, labels, k=700, max_rule=20, particles=None, max_iter=100,
     return rules
 
 
+def fit_ex(seqs, labels, k=700, max_rule=20, max_iter=100,
+           c1=1, c2=1, c3=1, c4=1, seed=42, workers=1,
+           early_stop_patience=0, adaptive=False,
+           objective=None, use_local_search=False, local_rounds=20,
+           tcalls: dict | None = None):
+    """Extended training used by the ISDS-X experiment runners.
+
+    - objective: optional fitness callable signature
+      (particles, rules, max_rule_len). Defaults to the original objective.
+    - use_local_search: after SBPSO, refine the selected rule set with the
+      hill-climber from .localsearch (Phase 9).
+    """
+    from .localsearch import local_search
+
+    label_set = sorted(set(labels))
+    all_rules = []
+    for label in label_set:
+        obj_seqs, other_seqs = split_by_label(seqs, labels, label)
+        miner = DPMinier(obj_seqs, other_seqs, label)
+        rules = miner.run(k, max_rule)
+        if len(rules) < 2:
+            all_rules.extend(rules)
+            continue
+        if objective is None:
+            from .rule import fitness_function as fitness_fn
+            max_rl = max(len(r.pattern) for r in rules)
+        else:
+            fitness_fn = objective
+            max_rl = max(len(r.pattern) for r in rules)
+        sso = SBPSO(len(rules), rules, fitness_fn,
+                    max_iter=max_iter, c_1=c1, c_2=c2, c_3=c3, c_4=c4,
+                    seed=_stable_seed(seed, label),
+                    early_stop_patience=early_stop_patience,
+                    adaptive=adaptive)
+        best, _ = sso.run()
+        if use_local_search and objective is not None:
+            best = local_search(set(best), rules, objective, max_rl,
+                                max_rounds=local_rounds)
+        all_rules.extend(rules[i] for i in sorted(best))
+    return all_rules
+
+
 if __name__ == '__main__':
     filename = '../dataset/activity.txt'
     db, labels, _, _ = datainput(filename)

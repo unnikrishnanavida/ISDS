@@ -34,6 +34,9 @@ class SBPSO:
         self.c_3, self.c_4 = c_3 * self.N, c_4 * self.N
         self.adaptive = bool(adaptive)
         self.early_stop_patience = int(early_stop_patience)
+        self.iter = 0
+        self._stagnation = 0
+        self.diversity_enabled = bool(adaptive)  # restart/mutation when stagnant
         self.gbest_value_hist = []
         self.p_bests = [set(p) for p in self.particles]
         self._fitness_cache = {}
@@ -86,6 +89,28 @@ class SBPSO:
             selected.add(("+", best))
         return selected
 
+    def _adaptive_coefficients(self):
+        """Phase-6 adaptive schedule (only active when self.adaptive=True).
+
+        Early iterations emphasise exploration (cognitive c1 + random adds c3);
+        later iterations emphasise exploitation (social c2 + removal c4).
+        """
+        progress = min(1.0, self.iter / max(1, self.max_iter))
+        c1 = self.c_1 * (1.0 - 0.5 * progress)
+        c2 = self.c_2 * (1.0 + 0.5 * progress)
+        c3 = self.c_3 * (1.0 - 0.5 * progress)
+        c4 = self.c_4 * (0.5 + 0.5 * progress)
+        return c1, c2, c3, c4
+
+    def _diversify(self):
+        """Stagnation recovery: reinitialize non-best particles around g_best."""
+        for i in range(self.N):
+            if i == self._best_index(self.particles, self.fits):
+                continue
+            keep = self.rng.sample(self.U, self.rng.randint(1, len(self.U)))
+            self.particles[i] = set(keep)
+        self._stagnation = 0
+
     def move_particles(self):
         r1 = self.np_rng.random(self.N)
         r2 = self.np_rng.random(self.N)
@@ -93,21 +118,21 @@ class SBPSO:
         r4 = self.np_rng.random(self.N)
         new_velocities = [set() for _ in range(self.N)]
         for idx, (p_best, particle) in enumerate(zip(self.p_bests, self.particles)):
-            c1, c2, c3, c4 = self.c_1, self.c_2, self.c_3, self.c_4
             if self.adaptive:
-                progress = idx * 0  # keep particle index out of adaptation semantics
-                _ = progress
+                c1, c2, c3, c4 = self._adaptive_coefficients()
+            else:
+                c1, c2, c3, c4 = self.c_1, self.c_2, self.c_3, self.c_4
             add1 = sorted(p_best - particle)
             rem1 = sorted(particle - p_best)
             temp1 = [("+", x) for x in add1] + [("-", x) for x in rem1]
-            n1 = int(len(temp1) * c1 * r1[idx])
+            n1 = max(0, min(len(temp1), int(len(temp1) * c1 * r1[idx])))
             if n1:
                 new_velocities[idx].update(self.rng.sample(temp1, n1))
 
             add2 = sorted(self.g_best - particle)
             rem2 = sorted(particle - self.g_best)
             temp2 = [("+", x) for x in add2] + [("-", x) for x in rem2]
-            n2 = int(len(temp2) * c2 * r2[idx])
+            n2 = max(0, min(len(temp2), int(len(temp2) * c2 * r2[idx])))
             if n2:
                 new_velocities[idx].update(self.rng.sample(temp2, n2))
 
@@ -148,15 +173,20 @@ class SBPSO:
     def run(self):
         patience = 0
         best_before = self.g_best_value
+        diversity_patience = max(5, self.max_iter // 5) if self.diversity_enabled else 0
         for iteration in tqdm(range(self.max_iter), desc="SBPSO", leave=False):
+            self.iter = iteration
             self.move_particles()
             self.update_bests()
             self.gbest_value_hist.append(self.g_best_value)
             if self.g_best_value <= best_before:
                 patience += 1
+                self._stagnation += 1
             else:
                 patience = 0
                 best_before = self.g_best_value
+            if diversity_patience and self._stagnation >= diversity_patience:
+                self._diversify()
             if self.early_stop_patience and patience >= self.early_stop_patience:
                 break
         return self.g_best, self.g_best_value
