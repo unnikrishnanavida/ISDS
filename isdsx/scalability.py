@@ -12,10 +12,10 @@ ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 
 def run_scale_cli(args) -> None:
     import random
-    from isdsx.config import load_config
+    from isdsx.core.configuration import load_config
     from isdsx.cli import _activate_package, _record
     from isdsx.engine import load_encoded
-    from isdsx.reproducibility import set_seed
+    from isdsx.evaluation.reproducibility import set_seed
 
     _activate_package(getattr(args, "candidate", False))
     config = load_config(args.config)

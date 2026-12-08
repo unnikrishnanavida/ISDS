@@ -1,4 +1,4 @@
-from ISDS.dpminer import DPMinier
+from isdsx.core.dpminer import DPMinier
 
 
 def test_topk_order_is_stable():

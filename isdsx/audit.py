@@ -66,7 +66,7 @@ def audit_dataset(filepath: str | Path) -> Dict[str, Any]:
 
 
 def full_audit() -> Path:
-    from isdsx.config import load_config
+    from isdsx.core.configuration import load_config
     config = load_config(ROOT / "configs" / "baseline.yaml")
     data_path = ROOT / config["data"]["filepath"]
     report = audit_dataset(data_path)

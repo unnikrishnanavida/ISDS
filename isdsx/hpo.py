@@ -17,8 +17,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from isdsx.config import load_config
-from isdsx.metrics import binary_classification_metrics, rule_statistics
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.metrics import binary_classification_metrics, rule_statistics
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,9 +48,9 @@ def _sample_random(space: Dict[str, List[Any]], n: int, rng: random.Random) -> L
 
 def _evaluate_trial(params: Dict[str, Any], X_tr, y_tr, X_va, y_va, label_set,
                     workers: int) -> Dict[str, Any]:
-    from ISDS import train as train_mod
-    from ISDS import utils as utils_mod
-    from isdsx.reproducibility import set_seed
+    from isdsx.core import train as train_mod
+    from isdsx.core import utils as utils_mod
+    from isdsx.evaluation.reproducibility import set_seed
     set_seed(42)
     t0 = time.perf_counter()
     rules = train_mod.fit(
@@ -68,7 +68,7 @@ def _evaluate_trial(params: Dict[str, Any], X_tr, y_tr, X_va, y_va, label_set,
 def run_hpo_cli(args) -> None:
     from isdsx.cli import _activate_package, _record
     from isdsx.engine import load_encoded
-    from isdsx.reproducibility import set_seed
+    from isdsx.evaluation.reproducibility import set_seed
     from sklearn.model_selection import train_test_split
 
     _activate_package(getattr(args, "candidate", True))  # HPO targets ISDS-X

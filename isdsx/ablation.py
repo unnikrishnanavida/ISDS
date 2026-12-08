@@ -16,8 +16,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-from isdsx.config import load_config
-from isdsx.metrics import summarize
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.metrics import summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -39,7 +39,7 @@ ABLATION_VARIANTS = [
 def _objective(which: str):
     """Return a fitness callable or None for the default objective."""
     if which == "multi":
-        from ISDS_X.ISDS.objectives import make_objective
+        from isdsx.core.objectives import make_objective
         return make_objective(alpha=1.0, beta=0.3, gamma=0.1,
                               lambda_c=0.33, mu=0.05)
     return None
@@ -50,8 +50,8 @@ def _evaluate_variant(variant: Dict[str, Any], p: Dict[str, Any], seed: int,
     """Train with the correct objective/adaptive/local-search settings and
     evaluate with the standard metrics path."""
     from sklearn.model_selection import train_test_split
-    from isdsx.reproducibility import set_seed
-    from isdsx.metrics import binary_classification_metrics, rule_statistics
+    from isdsx.evaluation.reproducibility import set_seed
+    from isdsx.evaluation.metrics import binary_classification_metrics, rule_statistics
     from isdsx.engine import load_encoded
     import time
 
@@ -69,9 +69,9 @@ def _evaluate_variant(variant: Dict[str, Any], p: Dict[str, Any], seed: int,
         preds = [utils_mod.predict_seq(seq, rules, label_set)[0]
                  for seq in X_test]
     else:
-        from ISDS_X.ISDS import train as train_mod
-        from ISDS_X.ISDS import utils as utils_mod
-        from ISDS_X.ISDS.train import fit_ex
+        from isdsx.core import train as train_mod
+        from isdsx.core import utils as utils_mod
+        from isdsx.core.train import fit_ex
         objective = _objective(variant["objective"])
         rules = fit_ex(
             X_train, y_train, k=p["k"], max_rule=p["max_rule"],

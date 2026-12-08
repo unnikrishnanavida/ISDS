@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isds-x"
+version = "1.0.0"
+description = "Interpretable Sequential Decision Set - Extended"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.scripts]
+isdsx = "isdsx.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["isdsx*", "baseline*", "ISDS", "ISDS_X*"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }

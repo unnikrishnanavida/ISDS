@@ -7,17 +7,14 @@ unknown tokens, determinism, no NaN, normalized range.
 from __future__ import annotations
 
 import math
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 import pytest
 
-from isdsx.weighted_lcs import WeightedLCS, make_weighted_lcs
-from isdsx.tfidf_weights import TfidfWeights
+from isdsx.matching.weighted_lcs import WeightedLCS, make_weighted_lcs
+from isdsx.matching.tfidf_weights import TfidfWeights
 
 
 def _matcher(**weights):

@@ -9,8 +9,8 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List
 
-from isdsx.config import load_config
-from isdsx.metrics import binary_classification_metrics, summarize
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.metrics import binary_classification_metrics, summarize
 
 ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 
@@ -45,7 +45,7 @@ def _token_matrix(X, alphabet=None):
 
 def run_compare_cli(args) -> None:
     from sklearn.model_selection import train_test_split
-    from isdsx.reproducibility import set_seed
+    from isdsx.evaluation.reproducibility import set_seed
     from isdsx.engine import load_encoded
     from isdsx.cli import _activate_package, _record
 

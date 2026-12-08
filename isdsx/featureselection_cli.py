@@ -8,15 +8,15 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-from isdsx.config import load_config
-from isdsx.metrics import summarize
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.metrics import summarize
 
 ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 
 
 def run_features_cli(args) -> None:
     from sklearn.model_selection import train_test_split
-    from isdsx.reproducibility import set_seed
+    from isdsx.evaluation.reproducibility import set_seed
     from isdsx.engine import load_encoded
     from isdsx.featureselection import (token_mutual_information, select_tokens,
                                         filter_sequences)

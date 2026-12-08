@@ -1,17 +1,10 @@
 """Unit tests for the ISDS-X multi-objective fitness (Phase 7)."""
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-ISDSX = Path(__file__).resolve().parents[1] / "ISDS_X"
-if str(ISDSX) not in sys.path:
-    sys.path.insert(0, str(ISDSX))
-
 import pytest
 
-from ISDS.rule import Rule
-from ISDS.objectives import default_fitness, make_objective
+from isdsx.core.rule import Rule
+from isdsx.core.objectives import default_fitness, make_objective
 
 
 def _rules():

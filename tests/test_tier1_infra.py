@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from isdsx.config import load_config
-from isdsx.reproducibility import set_seed, build_result_record
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.reproducibility import set_seed, build_result_record
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / 'configs' / 'baseline.yaml'

@@ -1,25 +1,22 @@
 """Tests for the showcase hybrid pipeline (90%+ roadmap Phases 2, 4, 8, 10)."""
 from __future__ import annotations
 
-import sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pytest
 
-from isdsx.showcase import (MODEL_REGISTRY, transform_token_features,
-                            mine_label_rules, rule_activation_features,
-                            run_model_cv)
+from isdsx.models.showcase import (MODEL_REGISTRY, transform_token_features,
+                                   mine_label_rules, rule_activation_features,
+                                   run_model_cv)
 from isdsx.audit import audit_dataset
-from isdsx.config import load_config
+from isdsx.core.configuration import load_config
 from isdsx.experiment import select_validation_threshold
-from isdsx.stage1 import make_stage1_split
-from isdsx.stage2 import ALIASES, stage2_development_indices
+from isdsx.data.splitting import make_stage1_split
+from isdsx.experiments.stage2 import ALIASES, stage2_development_indices
 
 
 @pytest.fixture(scope="module")

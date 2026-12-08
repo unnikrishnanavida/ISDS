@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 
-from isdsx.metrics import binary_classification_metrics
+from isdsx.evaluation.metrics import binary_classification_metrics
 
 
 def weighted_fitness_factory(matcher=None, default_weight: float = 0.1):
@@ -27,7 +27,7 @@ def weighted_fitness_factory(matcher=None, default_weight: float = 0.1):
     """
     def fitness(particles, rules, max_rule_len):
         # Reuse the ordinary fitness for the structural MCC+complexity parts.
-        from ISDS_X.ISDS.objectives import default_fitness
+        from isdsx.core.objectives import default_fitness
         base = default_fitness(particles, rules, max_rule_len)
         # Add a matching-quality bonus: for each particle, the mean best rule
         # score over the training rules is used as a proxy for discrimination.
@@ -67,5 +67,5 @@ def _particle_match_signal(sub_rules, matcher) -> float:
 
 def default_fitness_optional(particles, rules, max_rule_len):
     """The canonical (unweighted) ISDS-X objective, re-exported for clarity."""
-    from ISDS_X.ISDS.objectives import default_fitness
+    from isdsx.core.objectives import default_fitness
     return default_fitness(particles, rules, max_rule_len)

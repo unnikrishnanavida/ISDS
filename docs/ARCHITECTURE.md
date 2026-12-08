@@ -79,11 +79,26 @@ dataset
 | `sbpso.py` | Phase 6 adaptive coefficients + stagnation diversity (deterministic-capable) |
 | `train.py` | `fit_ex()` wiring objective/adaptive/local-search (original `fit` preserved) |
 
-## Design rules honoured
+## Migrated Stage 5 structure
 
-- The original `ISDS/` package is **never** imported or modified from the engine;
-  the candidate is selected by putting `ISDS_X` first on `sys.path` only for
-  candidate runs.
-- Every experiment shares the same metrics path (`isdsx.metrics`) so comparisons
-  are apples-to-apples.
-- All runners write JSON records; nothing is printed-only.
+- `ISDS/` remains the preserved original baseline package.
+- `baseline/original_isds/` is an explicit adapter/re-export package; it does not copy algorithm source.
+- `isdsx/core/` owns the candidate DPMiner, Rule, SBPSO, Train, Objective, LocalSearch, and candidate Utils implementations.
+- `isdsx/matching/` owns ordinary/weighted matching and TF-IDF weight providers.
+- `isdsx/features/`, `isdsx/models/`, `isdsx/evaluation/`, `isdsx/data/`, `isdsx/experiments/`, and `isdsx/artifacts/` separate feature generation, classification, metrics, provenance, split/data handling, runners, and persistence.
+- Candidate selection uses explicit imports rather than `sys.path` or `sys.modules` mutation.
+- Compatibility shims remain under `ISDS_X/ISDS/` and legacy `isdsx/*.py` paths while external scripts/tests are migrated.
+- Every experiment shares the evaluation metrics and unique artifact conventions.
+
+```mermaid
+flowchart LR
+    CLI[CLI and scripts] --> EXP[Experiment runners]
+    EXP --> DATA[Data and splits]
+    EXP --> BASE[Original ISDS baseline]
+    EXP --> CORE[ISDS-X core]
+    CORE --> MATCH[Ordinary / Weighted matching]
+    CORE --> METRICS[Shared evaluation metrics]
+    MODELS[Decision Set / Random Forest] --> CORE
+    MODELS --> MATCH
+    EXP --> ART[Unique JSON run artifacts]
+```

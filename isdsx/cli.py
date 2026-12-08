@@ -17,8 +17,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from isdsx.config import load_config
-from isdsx.metrics import summarize
+from isdsx.core.configuration import load_config
+from isdsx.evaluation.metrics import summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "configs" / "baseline.yaml"
@@ -27,16 +27,12 @@ ISDSX_PACKAGE = ROOT / "ISDS_X"
 
 
 def _activate_package(candidate: bool) -> None:
-    """Put the candidate ISDS_X/ISDS package first on sys.path when requested."""
-    if not candidate:
-        return
-    for name in list(sys.modules):
-        if name == "ISDS" or name.startswith("ISDS."):
-            del sys.modules[name]
-    path = str(ISDSX_PACKAGE)
-    if path in sys.path:
-        sys.path.remove(path)
-    sys.path.insert(0, path)
+    """Compatibility no-op; baseline/candidate dispatch is explicit now.
+
+    Existing callers may continue passing --candidate. The engine and runners
+    select imports directly rather than mutating sys.path or sys.modules.
+    """
+    return None
 
 
 def _load_params(config) -> Dict[str, Any]:
@@ -56,11 +52,19 @@ def _load_params(config) -> Dict[str, Any]:
 
 
 def _record(name: str, payload: Dict[str, Any], subdir: str = "experiments") -> Path:
-    from isdsx.engine import timestamp
+    from isdsx.experiments.engine import timestamp, git_head, git_dirty
+
+    run_id = timestamp().replace("-", "").replace(":", "")
+    enriched = dict(payload)
+    enriched.setdefault("run_id", run_id)
+    enriched.setdefault("git_commit", git_head())
+    enriched.setdefault("git_dirty", git_dirty())
+    enriched.setdefault("timestamp", timestamp())
+
     out_dir = RESULTS / subdir
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{name}.json"
-    path.write_text(json.dumps(payload, indent=2, default=str, sort_keys=True),
+    path = out_dir / f"{name}_{run_id}.json"
+    path.write_text(json.dumps(enriched, indent=2, default=str, sort_keys=True),
                     encoding="utf-8")
     return path
 # ---------------------------------------------------------------------------
@@ -122,7 +126,7 @@ def cmd_multiseed(args) -> None:
     print(f"saved: {path}")
 def cmd_crossval(args) -> None:
     from isdsx.engine import load_encoded, git_head, timestamp
-    from isdsx.metrics import binary_classification_metrics, rule_statistics
+    from isdsx.evaluation.metrics import binary_classification_metrics, rule_statistics
     _activate_package(args.candidate)
     config = load_config(args.config)
     p = _load_params(config)
@@ -188,7 +192,7 @@ def cmd_robustness(args) -> None:
 def cmd_convergence(args) -> None:
     """Record SBPSO convergence curves for a single label's optimization."""
     from isdsx.engine import load_encoded, git_head, timestamp
-    from isdsx.metrics import rule_statistics
+    from isdsx.evaluation.metrics import rule_statistics
     _activate_package(args.candidate)
     config = load_config(args.config)
     p = _load_params(config)
@@ -391,10 +395,10 @@ def main(argv: Optional[List[str]] = None) -> None:
         from isdsx.experiment import run_final_cli
         raise SystemExit(run_final_cli(args))
     elif args.command == "stage1":
-        from isdsx.stage1 import run_stage1_cli
+        from isdsx.experiments.stage1 import run_stage1_cli
         raise SystemExit(run_stage1_cli(args))
     elif args.command == "stage2":
-        from isdsx.stage2 import run_stage2_cli
+        from isdsx.experiments.stage2 import run_stage2_cli
         raise SystemExit(run_stage2_cli(args))
     elif args.command == "audit":
         from isdsx.audit import run_audit_cli

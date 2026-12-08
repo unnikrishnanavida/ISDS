@@ -110,7 +110,7 @@ def _dump_rules() -> Dict[str, Any]:
 
 def train(payload=None):
     """Train the model in-process using the baseline config."""
-    from isdsx.config import load_config
+    from isdsx.core.configuration import load_config
     from isdsx.engine import load_encoded, run_pipeline
     config = load_config(ROOT / "configs" / "baseline.yaml")
     seed = int(config["experiment"]["seed"])

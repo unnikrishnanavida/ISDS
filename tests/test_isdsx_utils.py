@@ -2,20 +2,13 @@
 explainability, and the multi-objective objective (Phases 7, 8, 22, 30)."""
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-ISDSX = Path(__file__).resolve().parents[1] / "ISDS_X"
-if str(ISDSX) not in sys.path:
-    sys.path.insert(0, str(ISDSX))
-
 import pytest
 
 from isdsx.featureselection import token_mutual_information, select_tokens, filter_sequences
-from isdsx.metrics import binary_classification_metrics, rule_statistics, summarize
+from isdsx.evaluation.metrics import binary_classification_metrics, rule_statistics, summarize
 from isdsx.explain import explain_prediction, explain_dataset
 from isdsx.statistics import full_paired_report, bootstrap_ci
-from ISDS.rule import Rule
+from isdsx.core.rule import Rule
 
 
 # ---------------------------------------------------------------------------

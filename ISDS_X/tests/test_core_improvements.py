@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from ISDS.rule import Rule, get_obj_funtion
-from ISDS.sbpso import SBPSO
-from ISDS.utils import LCS, hunt_szymanski, predict_seq
+from isdsx.core.rule import Rule, get_obj_funtion
+from isdsx.core.sbpso import SBPSO
+from isdsx.core.utils import LCS, hunt_szymanski, predict_seq
 
 
 def _dummy_rules():
@@ -65,8 +65,8 @@ def test_sbpso_stops_when_configured_patience_is_reached():
 def test_training_honors_particle_count_and_default_local_search(monkeypatch):
     import importlib
 
-    train_module = importlib.import_module("ISDS_X.ISDS.train")
-    local_search_module = importlib.import_module("ISDS_X.ISDS.localsearch")
+    train_module = importlib.import_module("isdsx.core.train")
+    local_search_module = importlib.import_module("isdsx.core.localsearch")
     observed_particle_counts = []
     observed_local_search_fitness = []
 

@@ -16,14 +16,12 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
-from isdsx.config import load_config
-from isdsx.engine import load_encoded, git_head, git_dirty, timestamp
-from isdsx.showcase import (MODEL_REGISTRY, rule_activation_features,
-                            mine_label_rules, transform_token_features)
-from isdsx.metrics import binary_classification_metrics, rule_statistics
+from isdsx.core.configuration import load_config
+from isdsx.experiments.engine import load_encoded, git_head, git_dirty, timestamp
+from isdsx.models.showcase import (MODEL_REGISTRY, rule_activation_features,
+                                  mine_label_rules, transform_token_features)
+from isdsx.evaluation.metrics import binary_classification_metrics, rule_statistics
 
 
 def select_validation_threshold(y_true, positive_probabilities, pos_label,
@@ -87,8 +85,8 @@ def run_experiment(config_path):
     use_weighted = bool(config.get("model", {}).get("use_weighted_lcs", False))
     matcher_val = None
     if use_weighted:
-        from isdsx.tfidf_weights import TfidfWeights
-        from isdsx.weighted_lcs import make_weighted_lcs
+        from isdsx.matching.tfidf_weights import TfidfWeights
+        from isdsx.matching.weighted_lcs import make_weighted_lcs
         tw_val = TfidfWeights().fit(X_train)
         matcher_val = make_weighted_lcs(
             tw_val.token_weights(), default_weight=tw_val.default_weight)
@@ -170,7 +168,7 @@ def run_experiment(config_path):
     plt.close()
 
     # Model comparison (CV).
-    from isdsx.showcase import run_model_cv
+    from isdsx.models.showcase import run_model_cv
     cv = run_model_cv(db, labels, models=["decision_tree", "logistic",
                                           "random_forest", "hist_gradient",
                                           "gradient", "extra_trees"],
@@ -214,7 +212,7 @@ def run_experiment(config_path):
                        indent=2, default=str), encoding="utf-8")
 
         # Explain one prediction with weighted evidence (Phase 17).
-        from isdsx.decision_set import DecisionSet
+        from isdsx.models.decision_set import DecisionSet
         ds = DecisionSet(rules_fin, label_set, matcher=matcher)
         first = X_test[0]
         expl = ds.explain(first, top_n=4)
