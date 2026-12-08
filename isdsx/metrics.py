@@ -52,6 +52,7 @@ def binary_classification_metrics(y_true: Sequence, y_pred: Sequence) -> Dict[st
         "recall_macro": None,
         "f1_macro": None,
         "precision_weighted": None,
+        "f1_weighted": None,
         "f1_binary_pos": None,
         "mcc": None,
         "specificity_macro": None,
@@ -65,6 +66,7 @@ def binary_classification_metrics(y_true: Sequence, y_pred: Sequence) -> Dict[st
     rec = _safe(recall_score, y_true, y_pred, average="macro", zero_division=0)
     f1 = _safe(f1_score, y_true, y_pred, average="macro", zero_division=0)
     prec_w = _safe(precision_score, y_true, y_pred, average="weighted", zero_division=0)
+    f1_w = _safe(f1_score, y_true, y_pred, average="weighted", zero_division=0)
     mcc = _safe(matthews_corrcoef, y_true, y_pred)
 
     # Specificity (per-class true-negative ratio), macro-averaged.
@@ -73,7 +75,7 @@ def binary_classification_metrics(y_true: Sequence, y_pred: Sequence) -> Dict[st
     out.update(
         accuracy=acc, balanced_accuracy=bal_acc,
         precision_macro=prec, recall_macro=rec, f1_macro=f1,
-        precision_weighted=prec_w,
+        precision_weighted=prec_w, f1_weighted=f1_w,
         specificity_macro=specificity, mcc=mcc,
     )
     return out

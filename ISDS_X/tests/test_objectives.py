@@ -48,6 +48,29 @@ def test_better_coverage_improves_objective():
     assert high > low
 
 
+def test_configured_objective_terms_affect_fitness():
+    rules = [
+        Rule([1], {0}, {0}, 2, 2, "A"),
+        Rule([2, 3], {0, 1}, set(), 2, 2, "A"),
+        Rule([1], {0}, {0}, 2, 2, "A"),
+    ]
+    particles = [{0}, {1}, {0, 2}]
+
+    def score(**weights):
+        return make_objective(**weights)(particles, rules, 2)
+
+    assert score(alpha=1, lambda_c=0)[1] > score(alpha=0, lambda_c=0)[1]
+    assert score(alpha=0, beta=1, lambda_c=0)[0] < score(
+        alpha=0, beta=1, lambda_c=0)[1]
+    assert score(alpha=0, gamma=1, lambda_c=0)[0] < score(
+        alpha=0, gamma=1, lambda_c=0)[1]
+    assert score(alpha=0, lambda_c=1)[0] > score(alpha=0, lambda_c=1)[1]
+    assert score(alpha=0, include_coverage=True, lambda_c=0)[0] < score(
+        alpha=0, include_coverage=True, lambda_c=0)[1]
+    assert score(alpha=0, lambda_c=0, mu=1)[0] > score(
+        alpha=0, lambda_c=0, mu=1)[2]
+
+
 def test_make_objective_returns_float_list():
     rules = _rules()
     values = make_objective()([{0}, {1}], rules, 2)

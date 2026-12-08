@@ -12,10 +12,7 @@ from typing import Callable, Iterable, List, Set
 
 def local_search(particle: Set[int], rules, fitness_fn: Callable,
                  max_rule_len: int, max_rounds: int = 20) -> Set[int]:
-    """Greedy hill climb over rule membership.
-
-    Returns the best particle found (as a set) and its fitness value.
-    """
+    """Greedy hill climb over rule membership; return the best particle."""
     best = set(particle)
     best_val = _fitness_of(best, rules, fitness_fn, max_rule_len)
     universe = range(len(rules))
@@ -28,7 +25,7 @@ def local_search(particle: Set[int], rules, fitness_fn: Callable,
         # Try removals first (complexity penalty can reward shrinking).
         candidates_removal = list(current)
         candidates_removal.sort(key=lambda i: -getattr(rules[i], "precision", 0.0))
-        for rule_idx in current:
+        for rule_idx in candidates_removal:
             trial = set(current)
             trial.discard(rule_idx)
             val = _fitness_of(trial, rules, fitness_fn, max_rule_len)

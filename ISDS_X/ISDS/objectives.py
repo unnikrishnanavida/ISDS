@@ -48,7 +48,12 @@ def make_objective(
         values = []
         for particle in particles:
             sub_rules = [rules[i] for i in particle]
-            values.append(_score(sub_rules, len(rules), max_rule_len))
+            values.append(_score(
+                sub_rules, len(rules), max_rule_len,
+                alpha=alpha, beta=beta, gamma=gamma,
+                lambda_c=lambda_c, mu=mu,
+                include_coverage=include_coverage,
+            ))
         return values
     return fitness
 
@@ -73,8 +78,12 @@ def _score(sub_rules, rules_size, max_rule_len, *,
     mcc = _safe_mcc(tp, tn, fp, fn)
 
     coverage_term = 0.0
-    if beta or include_coverage:
+    if beta:
         coverage_term = (tp / pos_class) if pos_class else 0.0
+
+    specificity_term = 0.0
+    if include_coverage:
+        specificity_term = (tn / neg_class) if neg_class else 0.0
 
     confidence_term = 0.0
     if gamma:
@@ -95,6 +104,7 @@ def _score(sub_rules, rules_size, max_rule_len, *,
             + beta * coverage_term
             + gamma * confidence_term
             + lambda_c * (size_term + len_term)
+            + specificity_term
             - mu * redundancy_term)
 
 

@@ -4,6 +4,8 @@
 **Dataset**: `question.txt` (1,731 sequences, 2 classes)
 **Config**: k=700, max_rule=20, particles=20, max_iter=100, c1=c2=c3=c4=1, λ=0.33, test_size=0.2
 
+> **Historical snapshot:** The measurements below are preserved as recorded on 2026-08-20 and are not the corrected 2026-12-08 holdout rerun. The latter uses a separate run directory and is documented in [PROJECT_AUDIT_AND_MIGRATION_PLAN.md](PROJECT_AUDIT_AND_MIGRATION_PLAN.md); do not combine the snapshots.
+
 > Every number below was produced by the experiment runners in this repository
 > (`results/<experiment>/*.json`). No result was hand-written.
 

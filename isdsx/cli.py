@@ -335,6 +335,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     pex = sub.add_parser("experiment")
     pex.add_argument("--config", default=str(DEFAULT_CONFIG))
+    pstage1 = sub.add_parser("stage1")
+    pstage1.add_argument("--config", default=str(ROOT / "configs" / "final.yaml"))
+    pstage1.add_argument("--seed", type=int, default=None)
+    pstage2 = sub.add_parser("stage2")
+    pstage2.add_argument("--config", default=str(ROOT / "configs" / "final.yaml"))
+    pstage2.add_argument("--seeds", nargs="+", type=int,
+                         default=[42, 43, 44, 45, 46])
+    pstage2.add_argument("--folds", type=int, default=5)
     paudit = sub.add_parser("audit")
     paudit.add_argument("--config", default=str(DEFAULT_CONFIG))
 
@@ -382,6 +390,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     elif args.command == "experiment":
         from isdsx.experiment import run_final_cli
         raise SystemExit(run_final_cli(args))
+    elif args.command == "stage1":
+        from isdsx.stage1 import run_stage1_cli
+        raise SystemExit(run_stage1_cli(args))
+    elif args.command == "stage2":
+        from isdsx.stage2 import run_stage2_cli
+        raise SystemExit(run_stage2_cli(args))
     elif args.command == "audit":
         from isdsx.audit import run_audit_cli
         run_audit_cli(args)

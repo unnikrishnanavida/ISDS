@@ -2,14 +2,15 @@
 
     python -m isdsx experiment --config configs/final.yaml
 
-Writes to results/final/:
-  final_metrics.json  confusion_matrix.png  model_comparison.json
-  feature_importance.json  rule_statistics.json  experiment.json
+Writes a unique run directory under results/final/runs/ so prior results are
+preserved. Each run includes prediction-level test evidence and metadata.
 """
 from __future__ import annotations
 
 import json
+import platform
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -19,10 +20,39 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from isdsx.config import load_config
-from isdsx.engine import load_encoded, git_head
+from isdsx.engine import load_encoded, git_head, git_dirty, timestamp
 from isdsx.showcase import (MODEL_REGISTRY, rule_activation_features,
                             mine_label_rules, transform_token_features)
 from isdsx.metrics import binary_classification_metrics, rule_statistics
+
+
+def select_validation_threshold(y_true, positive_probabilities, pos_label,
+                                candidates):
+    """Select a binary decision threshold by validation macro F1."""
+    labels = sorted(set(y_true))
+    if len(labels) != 2 or pos_label not in labels:
+        raise ValueError("threshold selection requires two labels and a valid positive label")
+    if not candidates:
+        raise ValueError("at least one threshold candidate is required")
+    negative_label = next(label for label in labels if label != pos_label)
+
+    best_threshold = None
+    best_predictions = None
+    best_metrics = None
+    best_f1 = float("-inf")
+    for threshold in candidates:
+        predictions = [pos_label if probability >= threshold else negative_label
+                       for probability in positive_probabilities]
+        metrics = binary_classification_metrics(y_true, predictions)
+        f1 = metrics["f1_macro"]
+        if f1 is not None and f1 > best_f1:
+            best_threshold = float(threshold)
+            best_predictions = predictions
+            best_metrics = metrics
+            best_f1 = f1
+    if best_threshold is None:
+        raise ValueError("no candidate produced a valid validation score")
+    return best_threshold, best_predictions, best_metrics
 
 
 def _build(tr_docs, tr_lab, te_docs, label_set, k=500, selector_k=800,
@@ -38,7 +68,6 @@ def _build(tr_docs, tr_lab, te_docs, label_set, k=500, selector_k=800,
 
 def run_experiment(config_path):
     """Full final experiment: pipeline fit -> threshold -> holdout test."""
-    import time
     from sklearn.model_selection import train_test_split
     import matplotlib
     matplotlib.use("Agg")
@@ -55,42 +84,73 @@ def run_experiment(config_path):
     X_train, X_val, y_train, y_val = train_test_split(
         X_pool, y_pool, test_size=0.15, random_state=seed, stratify=y_pool)
     pos_label = label_set[1]
+    use_weighted = bool(config.get("model", {}).get("use_weighted_lcs", False))
+    matcher_val = None
+    if use_weighted:
+        from isdsx.tfidf_weights import TfidfWeights
+        from isdsx.weighted_lcs import make_weighted_lcs
+        tw_val = TfidfWeights().fit(X_train)
+        matcher_val = make_weighted_lcs(
+            tw_val.token_weights(), default_weight=tw_val.default_weight)
 
     # Threshold tuned on validation only (Phase 8).
-    X_tr, X_va, _ = _build(X_train, y_train, X_val, label_set)
+    X_tr, X_va, _ = _build(X_train, y_train, X_val, label_set,
+                            matcher=matcher_val)
     clf = MODEL_REGISTRY["random_forest"]()
     clf.fit(X_tr, y_train)
-    val_proba = clf.predict_proba(X_va)[:, 1]
-    best_t, best_f1 = 0.5, -1.0
-    for t in [0.40, 0.45, 0.50, 0.55, 0.60]:
-        p = [pos_label if v >= best_t else label_set[0] for v in val_proba]
-        m = binary_classification_metrics(y_val, p)
-        if (m["f1_macro"] or 0.0) > best_f1:
-            best_t, best_f1 = t, m["f1_macro"]
+    positive_index = list(clf.classes_).index(pos_label)
+    val_proba = clf.predict_proba(X_va)[:, positive_index]
+    candidates = config.get("threshold_tune", {}).get(
+        "values", [0.40, 0.45, 0.50, 0.55, 0.60])
+    best_t, _, _ = select_validation_threshold(
+        y_val, val_proba, pos_label, candidates)
 
     # Final untouched test with Weighted-LCS matcher (abstract alignment):
     # TF-IDF weights fit on DEV (train+val) only, never on the test set.
-    use_weighted = bool(config.get("model", {}).get("use_weighted_lcs", False))
     matcher = None
-    from isdsx.tfidf_weights import TfidfWeights
-    from isdsx.weighted_lcs import make_weighted_lcs
+    tw_final = None
     if use_weighted:
-        tw = TfidfWeights()
-        tw.fit(list(X_train) + list(X_val))
-        matcher = make_weighted_lcs(tw.token_weights(),
-                                    default_weight=tw.default_weight)
+        tw_final = TfidfWeights().fit(list(X_train) + list(X_val))
+        matcher = make_weighted_lcs(
+            tw_final.token_weights(), default_weight=tw_final.default_weight)
 
     X_dev, X_fin, rules_fin = _build(X_train + X_val, y_train + y_val,
                                      X_test, label_set, matcher=matcher)
     clf_final = MODEL_REGISTRY["random_forest"]()
     clf_final.fit(X_dev, y_train + y_val)
-    fin_pred = clf_final.predict(X_fin)
+    positive_index = list(clf_final.classes_).index(pos_label)
+    fin_proba = clf_final.predict_proba(X_fin)[:, positive_index]
+    negative_label = next(label for label in label_set if label != pos_label)
+    fin_pred = [pos_label if probability >= best_t else negative_label
+                for probability in fin_proba]
     final_metrics = binary_classification_metrics(y_test, fin_pred)
     final_metrics["threshold"] = best_t
     final_metrics["weighted_lcs"] = bool(use_weighted)
+    final_metrics["correct"] = sum(
+        truth == prediction for truth, prediction in zip(y_test, fin_pred))
+    final_metrics["incorrect"] = len(y_test) - final_metrics["correct"]
 
-    out_dir = ROOT / "results" / "final"
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    output_root = ROOT / config.get("output", {}).get(
+        "results_dir", "results/final")
+    out_dir = output_root / "runs" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    from sklearn.metrics import classification_report, confusion_matrix
+    test_record = {
+        "experiment": config["experiment"]["name"],
+        "seed": seed,
+        "threshold": best_t,
+        "labels": list(y_test),
+        "predictions": list(fin_pred),
+        "confusion_matrix": confusion_matrix(
+            y_test, fin_pred, labels=label_set).tolist(),
+        "classification_report": classification_report(
+            y_test, fin_pred, labels=label_set, output_dict=True,
+            zero_division=0),
+    }
+    (out_dir / "test_predictions.json").write_text(
+        json.dumps(test_record, indent=2, default=str), encoding="utf-8")
 
     (out_dir / "final_metrics.json").write_text(
         json.dumps({"experiment": config["experiment"]["name"],
@@ -146,11 +206,11 @@ def run_experiment(config_path):
         encoding="utf-8")
 
     # TF-IDF weights (only when the weighted path is on).
-    if use_weighted and matcher is not None:
+    if use_weighted and matcher is not None and tw_final is not None:
         (out_dir / "tfidf_weights.json").write_text(
-            json.dumps({"token_weights": tw.token_weights(),
-                        "default_weight": tw.default_weight,
-                        "top_tokens": tw.top_tokens(15)},
+            json.dumps({"token_weights": tw_final.token_weights(),
+                        "default_weight": tw_final.default_weight,
+                        "top_tokens": tw_final.top_tokens(15)},
                        indent=2, default=str), encoding="utf-8")
 
         # Explain one prediction with weighted evidence (Phase 17).
@@ -170,12 +230,16 @@ def run_experiment(config_path):
 
     # Experiment metadata.
     import hashlib
-    from isdsx.engine import timestamp
     (out_dir / "experiment.json").write_text(
         json.dumps({
             "experiment": config["experiment"]["name"],
-            "git_commit": git_head(), "seed": seed,
+            "git_commit": git_head(), "git_dirty": git_dirty(),
+            "config": config, "seed": seed,
             "timestamp": timestamp(),
+            "environment": {
+                "python": platform.python_version(),
+                "numpy": np.__version__,
+            },
             "dataset_sha256": hashlib.sha256(
                 Path(data_path).read_bytes()).hexdigest(),
             "architecture": "hybrid_rf_rule_features",

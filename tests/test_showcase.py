@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,9 @@ from isdsx.showcase import (MODEL_REGISTRY, transform_token_features,
                             run_model_cv)
 from isdsx.audit import audit_dataset
 from isdsx.config import load_config
+from isdsx.experiment import select_validation_threshold
+from isdsx.stage1 import make_stage1_split
+from isdsx.stage2 import ALIASES, stage2_development_indices
 
 
 @pytest.fixture(scope="module")
@@ -69,3 +73,42 @@ def test_audit_reports_class_distribution(question_data):
 def test_model_registry_has_core_models():
     for name in ["logistic", "random_forest", "hist_gradient", "extra_trees"]:
         assert name in MODEL_REGISTRY
+
+
+def test_validation_threshold_uses_candidate_and_returns_predictions():
+    threshold, predictions, metrics = select_validation_threshold(
+        ["1", "0", "1", "0"], [0.8, 0.7, 0.4, 0.2], "1", [0.5, 0.75])
+
+    assert threshold == 0.75
+    assert predictions == ["1", "0", "0", "0"]
+    assert metrics["f1_macro"] == pytest.approx(0.7333333333)
+
+
+def test_stage1_split_matches_final_holdout_and_is_disjoint(question_data):
+    _, labels, _ = question_data
+    split = make_stage1_split(labels, seed=42, test_size=0.15,
+                              validation_fraction=0.15)
+    groups = [set(split[name]) for name in ("train", "validation", "test")]
+
+    assert [len(split[name]) for name in ("train", "validation", "test")] == [
+        1250, 221, 260]
+    assert not (groups[0] & groups[1] or groups[0] & groups[2]
+                or groups[1] & groups[2])
+    assert [dict(Counter(labels[index] for index in split[name]))
+            for name in ("train", "validation", "test")] == [
+        {"0": 647, "1": 603},
+        {"0": 114, "1": 107},
+        {"0": 135, "1": 125},
+    ]
+
+
+def test_stage2_development_pool_excludes_stage1_final_holdout(question_data):
+    _, labels, _ = question_data
+    stage1 = make_stage1_split(labels, seed=42, test_size=0.15,
+                               validation_fraction=0.15)
+    development = set(stage2_development_indices(labels, seed=42))
+
+    assert development == set(stage1["train"] + stage1["validation"])
+    assert development.isdisjoint(stage1["test"])
+    assert ALIASES["D_ordinary_lcs"] == "B_no_local_search"
+    assert ALIASES["I_hybrid_no_rule_features"] == "F_binary_tokens_no_rules"

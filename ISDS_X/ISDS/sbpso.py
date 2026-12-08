@@ -20,6 +20,10 @@ class SBPSO:
                  adaptive: bool = False):
         if not rules:
             raise ValueError("SBPSO requires at least one rule")
+        if int(particles_num) <= 0:
+            raise ValueError("SBPSO requires at least one particle")
+        if int(max_iter) < 0:
+            raise ValueError("max_iter must be non-negative")
         self.rng = random.Random(seed)
         self.np_rng = np.random.default_rng(seed)
         self.U = tuple(range(len(rules)))

@@ -23,7 +23,7 @@ def task(args):
     if len(rules) < 2:
         return rules
     sso = SBPSO(
-        len(rules), rules, fitness_function,
+        particles, rules, fitness_function,
         max_iter=max_iter, c_1=c1, c_2=c2, c_3=c3, c_4=c4,
         seed=seed, early_stop_patience=early_stop_patience, adaptive=adaptive,
     )
@@ -62,13 +62,14 @@ def fit_ex(seqs, labels, k=700, max_rule=20, max_iter=100,
            c1=1, c2=1, c3=1, c4=1, seed=42, workers=1,
            early_stop_patience=0, adaptive=False,
            objective=None, use_local_search=False, local_rounds=20,
-           tcalls: dict | None = None):
+           tcalls: dict | None = None, particles=20):
     """Extended training used by the ISDS-X experiment runners.
 
     - objective: optional fitness callable signature
       (particles, rules, max_rule_len). Defaults to the original objective.
     - use_local_search: after SBPSO, refine the selected rule set with the
       hill-climber from .localsearch (Phase 9).
+        - particles: number of SBPSO particles per class.
     """
     from .localsearch import local_search
 
@@ -87,14 +88,14 @@ def fit_ex(seqs, labels, k=700, max_rule=20, max_iter=100,
         else:
             fitness_fn = objective
             max_rl = max(len(r.pattern) for r in rules)
-        sso = SBPSO(len(rules), rules, fitness_fn,
+        sso = SBPSO(particles, rules, fitness_fn,
                     max_iter=max_iter, c_1=c1, c_2=c2, c_3=c3, c_4=c4,
                     seed=_stable_seed(seed, label),
                     early_stop_patience=early_stop_patience,
                     adaptive=adaptive)
         best, _ = sso.run()
-        if use_local_search and objective is not None:
-            best = local_search(set(best), rules, objective, max_rl,
+        if use_local_search:
+            best = local_search(set(best), rules, fitness_fn, max_rl,
                                 max_rounds=local_rounds)
         all_rules.extend(rules[i] for i in sorted(best))
     return all_rules

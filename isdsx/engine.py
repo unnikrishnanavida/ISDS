@@ -142,6 +142,19 @@ def git_head() -> Optional[str]:
         return None
 
 
+def git_dirty() -> Optional[bool]:
+    """Return whether tracked files differ from HEAD, or None outside Git."""
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True, text=True, check=False,
+            cwd=str(Path(__file__).resolve().parents[1]),
+        )
+        return bool(result.stdout.strip()) if result.returncode == 0 else None
+    except Exception:
+        return None
+
+
 def timestamp():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
